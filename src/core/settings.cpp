@@ -1346,11 +1346,11 @@ void setGpsBaudrateMenu() {
 **  Handles Menu to set the WiFi AP SSID
 **********************************************************************/
 void setWifiApSsidMenu() {
-    const bool isDefault = bruceConfig.wifiAp.ssid == "BruceNet";
+    const bool isDefault = bruceConfig.wifiAp.ssid == "SiberBox";
 
     options = {
-        {"Default (BruceNet)",
-         [=]() { bruceConfig.setWifiApCreds("BruceNet", bruceConfig.wifiAp.pwd); },
+        {"Default (SiberBox)",
+         [=]() { bruceConfig.setWifiApCreds("SiberBox", bruceConfig.wifiAp.pwd); },
          isDefault                                                                            },
         {"Custom",
          [=]() {
@@ -1371,11 +1371,11 @@ void setWifiApSsidMenu() {
 **  Handles Menu to set the WiFi AP Password
 **********************************************************************/
 void setWifiApPasswordMenu() {
-    const bool isDefault = bruceConfig.wifiAp.pwd == "brucenet";
+    const bool isDefault = bruceConfig.wifiAp.pwd == "siberbox";
 
     options = {
-        {"Default (brucenet)",
-         [=]() { bruceConfig.setWifiApCreds(bruceConfig.wifiAp.ssid, "brucenet"); },
+        {"Default (siberbox)",
+         [=]() { bruceConfig.setWifiApCreds(bruceConfig.wifiAp.ssid, "siberbox"); },
          isDefault                                                                             },
         {"Custom",
          [=]() {
@@ -1885,7 +1885,7 @@ void enableBLEAPI() {
     // looks like it does nothing and gets pressed repeatedly (which cycles the
     // BLE stack setup/teardown and can corrupt the GATT table).
     if (ble_api_enabled) {
-        displayInfo("BLE API ON > Advertising as 'Bruce'", true);
+        displayInfo("BLE API ON > Advertising as 'SiberBox'", true);
     } else {
         displayInfo("BLE API OFF", true);
     }
@@ -2080,7 +2080,7 @@ void calibrateTouch() {
     tft.setTextSize(FP);
     const int16_t lineHeight = LH;
     int16_t y = (_h - lineHeight * 4) / 2;
-    drawCenteredLine("Bruce Touch Calibration", y);
+    drawCenteredLine("SiberBox Touch Calibration", y);
     y += lineHeight;
     drawCenteredLine("---------------------------", y);
     y += lineHeight;
