@@ -117,7 +117,10 @@
         <div class="sb-card">
           <div class="sb-card-head">
             <span>Canli Wi-Fi Tarayici</span>
-            <button class="sb-pill-btn" id="sb-wifi-scan-btn" onclick="sbScanWifi()">Aglari Tara</button>
+            <div class="sb-row" style="gap:6px">
+              <button class="sb-pill-btn" onclick="sbExportWifiLog()">Log Indir</button>
+              <button class="sb-pill-btn" id="sb-wifi-scan-btn" onclick="sbScanWifi()">Aglari Tara</button>
+            </div>
           </div>
           <div id="sb-wifi-status" class="sb-muted">Aglari tara — bir aga dokununca yukaridaki SSID kutusuna otomatik dolar.</div>
           <div id="sb-wifi-list" class="sb-wifi-list"></div>
@@ -125,14 +128,16 @@
 
         <div class="sb-card">
           <div class="sb-card-head">
-            <span>Ag &amp; Analiz Komutlari</span>
+            <span>Ag &amp; Koklama (Sniffer) Komutlari</span>
             <span class="sb-badge">2.4 GHz</span>
           </div>
           <div class="sb-actions-grid">
-            <button class="sb-btn sb-btn-cyan" onclick="sbCmd('arp')">ARP Host Tara</button>
-            <button class="sb-btn" onclick="sbCmd('wifi')">Wi-Fi Durum</button>
-            <button class="sb-btn" onclick="sbCmd('sniffer')">Paket Sniffer</button>
-            <button class="sb-btn" onclick="sbCmd('responder')">Responder</button>
+            <button class="sb-btn sb-btn-cyan" onclick="sbSniffAndShow('sniffer')">Paket Kokla (Sniffer)</button>
+            <button class="sb-btn" onclick="sbSniffAndShow('arp')">ARP Host Tara</button>
+            <button class="sb-btn" onclick="sbSniffAndShow('wifi')">Wi-Fi Durum</button>
+            <button class="sb-btn" onclick="sbSniffAndShow('responder')">Responder</button>
+            <button class="sb-btn sb-btn-emerald" onclick="sbSaveLogToDevice('wifi_sniff')">Logu Cihaza Kaydet</button>
+            <button class="sb-btn" onclick="sbDownloadLiveLog('wifi_sniff')">Logu Telefona Indir</button>
           </div>
         </div>
       </section>
@@ -141,10 +146,12 @@
       <section id="sb-tab-rf" class="sb-pane">
         <div class="sb-card sb-live-card">
           <div class="sb-card-head">
-            <span>Canli Cihaz Ciktisi (Terminal)</span>
-            <div class="sb-row" style="gap:6px">
-              <button class="sb-pill-btn" onclick="sbAiAnalyzeLog()">AI'a Yorumlat</button>
-              <button class="sb-pill-btn" onclick="sbClearLiveLog()">Temizle</button>
+            <span>Canli Cihaz Ciktisi</span>
+            <div class="sb-row" style="gap:5px;flex-wrap:wrap">
+              <button class="sb-pill-btn" onclick="sbSaveLogToDevice('rf_ir')">Kaydet</button>
+              <button class="sb-pill-btn" onclick="sbDownloadLiveLog('rf_ir')">Indir</button>
+              <button class="sb-pill-btn" onclick="sbAiAnalyzeLog()">AI</button>
+              <button class="sb-pill-btn" onclick="sbClearLiveLog()">Sil</button>
             </div>
           </div>
           <pre id="sb-rf-log" class="sb-term-log sb-term-compact">[SiberBox] Asagidaki bir butona (Frekans Tara, IR Oku, Kart Oku...) bas — canli cihaz ciktisi burada gorunur.</pre>
@@ -444,7 +451,11 @@
         <div class="sb-card">
           <div class="sb-card-head">
             <span>SiberBox Canli Serial Konsol</span>
-            <button class="sb-pill-btn" onclick="sbClearLiveLog()">Temizle</button>
+            <div class="sb-row" style="gap:5px">
+              <button class="sb-pill-btn" onclick="sbSaveLogToDevice('console')">Kaydet</button>
+              <button class="sb-pill-btn" onclick="sbDownloadLiveLog('console')">Indir</button>
+              <button class="sb-pill-btn" onclick="sbClearLiveLog()">Sil</button>
+            </div>
           </div>
           <div class="sb-chips">
             <button class="sb-chip" onclick="sbCmd('help')">help</button>

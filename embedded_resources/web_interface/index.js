@@ -2295,3 +2295,76 @@ window.addEventListener("load", () => {
   sbPollLiveLog();
   setInterval(sbPollLiveLog, 1500);
 });
+
+
+/* ==========================================================================
+   SiberBox // Log Export (Phone Download + On-Device SD/LittleFS Save)
+   ========================================================================== */
+function sbTriggerDownload(filename, content) {
+  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function sbStamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+async function sbDownloadLiveLog(tag) {
+  await sbPollLiveLog();
+  const txt = (window._sbLastLiveLog || "").trim();
+  if (!txt) {
+    sbToast("Indirilecek log henuz bos!");
+    return;
+  }
+  const fname = `siberbox_${tag || "log"}_${sbStamp()}.log`;
+  sbTriggerDownload(fname, txt + "\n");
+  sbToast("Indirildi: " + fname);
+}
+
+async function sbSaveLogToDevice(tag) {
+  try {
+    const fd = new URLSearchParams();
+    fd.append("tag", tag || "capture");
+    const r = await fetch("/api/log/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: fd.toString(),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      sbToast("Hata: " + (d.msg || "Kaydedilemedi"));
+      return;
+    }
+    sbToast(`Kaydedildi (${d.fs}): ${d.path}`);
+  } catch (e) {
+    sbToast("Kayit hatasi: " + e.message);
+  }
+}
+
+function sbExportWifiLog() {
+  const nets = window._sbLastWifiNets || [];
+  if (!nets.length) {
+    sbToast("Once 'Aglari Tara'ya bas!");
+    return;
+  }
+  const header = `# SiberBox Wi-Fi Tarama Raporu (${new Date().toLocaleString()})\n# SSID | BSSID | CH | RSSI | GUVENLIK\n`;
+  const rows = nets.map((n) => `${n.ssid || "(gizli)"} | ${n.bssid} | CH${n.ch} | ${n.rssi} dBm | ${n.enc === 0 ? "ACIK" : "WPA"}`).join("\n");
+  const fname = `siberbox_wifi_${sbStamp()}.log`;
+  sbTriggerDownload(fname, header + rows + "\n");
+  sbToast("Wi-Fi raporu indirildi!");
+}
+
+async function sbSniffAndShow(cmd) {
+  await sbCmd(cmd);
+  sbSwitchTab("console");
+  sbToast("Komut baslatildi — canli log burada akiyor");
+}

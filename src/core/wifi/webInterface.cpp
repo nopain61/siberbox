@@ -553,6 +553,33 @@ void configureWebServer() {
         request->send(200, "text/plain", "ok");
     });
 
+    // Save current live terminal/sniffer log to SD (if available) or LittleFS (/logs/...)
+    server->on("/api/log/save", HTTP_POST, [](AsyncWebServerRequest *request) {
+        if (!checkUserWebAuth(request)) { return; }
+        String data = sbWebLogGet();
+        if (data.length() == 0) {
+            request->send(400, "application/json", "{\"ok\":false,\"msg\":\"Kaydedilecek log yok\"}");
+            return;
+        }
+        String tag = request->hasArg("tag") ? request->arg("tag") : "capture";
+        tag.replace("/", "_");
+        tag.replace("..", "_");
+        String filePath = "/logs/" + tag + "_" + String(millis() / 1000) + ".log";
+        bool useSd = (SD.totalBytes() > 0);
+        fs::FS &targetFs = useSd ? (fs::FS &)SD : (fs::FS &)LittleFS;
+        if (!targetFs.exists("/logs")) { targetFs.mkdir("/logs"); }
+        File f = targetFs.open(filePath, FILE_WRITE);
+        if (!f) {
+            request->send(500, "application/json", "{\"ok\":false,\"msg\":\"Log dosyasi acilamadi\"}");
+            return;
+        }
+        size_t written = f.print(data);
+        f.close();
+        String resp = String("{\"ok\":true,\"fs\":\"") + (useSd ? "SD" : "LittleFS") +
+                      "\",\"path\":\"" + filePath + "\",\"bytes\":" + String((unsigned long)written) + "}";
+        request->send(200, "application/json", resp);
+    });
+
     // Live Wi-Fi Scanner API for SiberBox Web Dashboard
     server->on("/api/wifiscan", HTTP_GET, [](AsyncWebServerRequest *request) {
         if (!checkUserWebAuth(request)) { return; }
