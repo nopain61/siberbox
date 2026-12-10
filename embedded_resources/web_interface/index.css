@@ -1058,3 +1058,27 @@ body {
   font-weight: 700;
   cursor: pointer;
 }
+
+.sb-term-compact {
+  min-height: 110px !important;
+  max-height: 190px !important;
+  margin-bottom: 0 !important;
+}
+
+.sb-live-card {
+  border-color: rgba(0, 255, 136, 0.32) !important;
+}
+
+@media (max-width: 520px) {
+  .sb-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6px !important;
+    overflow-x: visible !important;
+  }
+  .sb-tab {
+    padding: 8px 6px !important;
+    font-size: 12px !important;
+    text-align: center;
+  }
+}

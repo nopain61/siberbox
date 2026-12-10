@@ -2221,3 +2221,77 @@ async function sbSendAi(overridePrompt) {
 window.addEventListener("load", () => {
   sbLoadAiConfig();
 });
+
+
+/* ==========================================================================
+   SiberBox // Live Serial Log Poller (/api/log) & RF/IR/NFC AI Bridge
+   ========================================================================== */
+window._sbLastLiveLog = "";
+
+async function sbPollLiveLog() {
+  try {
+    const r = await fetch("/api/log");
+    if (!r.ok) return;
+    const txt = await r.text();
+    if (txt === window._sbLastLiveLog) return;
+    window._sbLastLiveLog = txt;
+    const display = txt.trim() || "[SiberBox] Henuz cihaz ciktisi yok. Bir komut calistirin.";
+    for (const id of ["sb-rf-log", "sb-term-log"]) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = display;
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+  } catch (_) {}
+}
+
+async function sbClearLiveLog() {
+  try {
+    await fetch("/api/log/clear", { method: "POST" });
+  } catch (_) {}
+  window._sbLastLiveLog = "";
+  for (const id of ["sb-rf-log", "sb-term-log"]) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = "[SiberBox] Cikti temizlendi.";
+  }
+  sbToast("Terminal temizlendi");
+}
+
+async function sbAiAnalyzeLog() {
+  await sbPollLiveLog();
+  sbSwitchTab("ai");
+  const logTxt = (window._sbLastLiveLog || "").trim().slice(-1500);
+  if (!logTxt) {
+    return sbSendAi("SiberBox'ta henuz canli terminal ciktisi yok. RF (CC1101), IR ve NFC (PN532) icin hangi komutlari denemeliyim?");
+  }
+  return sbSendAi(`SiberBox cihazinin son canli terminal ciktisini analiz et, ne okundugunu / ne bulundugunu acikla ve sonraki adimi oner:\n\`\`\`\n${logTxt}\n\`\`\``);
+}
+
+// Enhance sbAiQuick with RF, IR, NFC shortcuts
+const _origSbAiQuick = sbAiQuick;
+sbAiQuick = async function (kind) {
+  if (kind === "rf") {
+    return sbSendAi("CC1101 Sub-GHz modulu ile 433.92 MHz sinyal tarama ve test etme komutlarini ver (calistirilabilir siberbox blogu ile).");
+  }
+  if (kind === "ir") {
+    return sbSendAi("SiberBox IR alicisi (GPIO 6) ile kumanda sinyali okuma ve NEC sinyal gonderme komutlarini ver.");
+  }
+  if (kind === "nfc") {
+    return sbSendAi("PN532 NFC modulu ile kart okuma, kart bilgisi alma ve donanim testi yapma komutlarini ver.");
+  }
+  return _origSbAiQuick(kind);
+};
+
+// Trigger an immediate log poll shortly after any command is sent
+const _origSbCmd = sbCmd;
+sbCmd = async function (cmnd) {
+  await _origSbCmd(cmnd);
+  setTimeout(sbPollLiveLog, 350);
+  setTimeout(sbPollLiveLog, 1200);
+};
+
+window.addEventListener("load", () => {
+  sbPollLiveLog();
+  setInterval(sbPollLiveLog, 1500);
+});

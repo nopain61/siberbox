@@ -139,6 +139,17 @@
 
       <!-- TAB 3: RF, IR, NFC & BADUSB -->
       <section id="sb-tab-rf" class="sb-pane">
+        <div class="sb-card sb-live-card">
+          <div class="sb-card-head">
+            <span>Canli Cihaz Ciktisi (Terminal)</span>
+            <div class="sb-row" style="gap:6px">
+              <button class="sb-pill-btn" onclick="sbAiAnalyzeLog()">AI'a Yorumlat</button>
+              <button class="sb-pill-btn" onclick="sbClearLiveLog()">Temizle</button>
+            </div>
+          </div>
+          <pre id="sb-rf-log" class="sb-term-log sb-term-compact">[SiberBox] Asagidaki bir butona (Frekans Tara, IR Oku, Kart Oku...) bas — canli cihaz ciktisi burada gorunur.</pre>
+        </div>
+
         <div class="sb-card">
           <div class="sb-card-head">
             <span>Sub-GHz RF (CC1101)</span>
@@ -223,10 +234,14 @@
             <button class="sb-pill-btn" onclick="sbClearAiChat()">Temizle</button>
           </div>
           <div class="sb-chips">
-            <button class="sb-chip" onclick="sbAiQuick('wifi')">Wi-Fi Analiz Et</button>
+            <button class="sb-chip" onclick="sbAiAnalyzeLog()">Son Ciktiyi Yorumlat</button>
+            <button class="sb-chip" onclick="sbAiQuick('wifi')">Wi-Fi Analiz</button>
+            <button class="sb-chip" onclick="sbAiQuick('rf')">RF (CC1101)</button>
+            <button class="sb-chip" onclick="sbAiQuick('ir')">IR Sinyal Oku</button>
+            <button class="sb-chip" onclick="sbAiQuick('nfc')">NFC Kart Oku</button>
+            <button class="sb-chip" onclick="sbAiQuick('led')">LED + Bip</button>
+            <button class="sb-chip" onclick="sbAiQuick('badusb')">BadUSB Yaz</button>
             <button class="sb-chip" onclick="sbAiQuick('sys')">Sistem Ozeti</button>
-            <button class="sb-chip" onclick="sbAiQuick('led')">LED + Bip Komutu</button>
-            <button class="sb-chip" onclick="sbAiQuick('badusb')">Ornek BadUSB Yaz</button>
           </div>
           <div id="sb-ai-chat" class="sb-ai-chat">
             <div class="sb-ai-msg sb-ai-bot">Merhaba! Ben <b>SiberBox AI</b>. API anahtarini yukaridan kaydedip soru sorabilir, Wi-Fi taramalarini analiz ettirebilir veya urettigim komutlari tek tikla SiberBox'ta calistirabilirsin.</div>
@@ -428,8 +443,8 @@
       <section id="sb-tab-console" class="sb-pane">
         <div class="sb-card">
           <div class="sb-card-head">
-            <span>SiberBox Serial Konsol</span>
-            <button class="sb-pill-btn" onclick="document.getElementById('sb-term-log').textContent=''">Temizle</button>
+            <span>SiberBox Canli Serial Konsol</span>
+            <button class="sb-pill-btn" onclick="sbClearLiveLog()">Temizle</button>
           </div>
           <div class="sb-chips">
             <button class="sb-chip" onclick="sbCmd('help')">help</button>

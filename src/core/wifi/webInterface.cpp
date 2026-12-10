@@ -4,6 +4,7 @@
 #include "core/passwords.h"
 #include "core/ram_profile.h"
 #include "core/sd_functions.h" // using sd functions called to rename and manage sd files
+#include "core/USBSerial/USBSerial.h"
 #include "core/serialcmds.h"
 #include "core/settings.h"
 #include "core/utils.h"
@@ -538,6 +539,18 @@ void configureWebServer() {
                       ",\"rssi\":" + String(connected ? WiFi.RSSI() : 0) +
                       ",\"apIp\":\"" + apIp + "\"}";
         request->send(200, "application/json", resp);
+    });
+
+    // Live Serial CLI output buffer for WebUI terminal & RF/IR/NFC readers
+    server->on("/api/log", HTTP_GET, [](AsyncWebServerRequest *request) {
+        if (!checkUserWebAuth(request)) { return; }
+        request->send(200, "text/plain; charset=utf-8", sbWebLogGet());
+    });
+
+    server->on("/api/log/clear", HTTP_POST, [](AsyncWebServerRequest *request) {
+        if (!checkUserWebAuth(request)) { return; }
+        sbWebLogClear();
+        request->send(200, "text/plain", "ok");
     });
 
     // Live Wi-Fi Scanner API for SiberBox Web Dashboard
