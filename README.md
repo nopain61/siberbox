@@ -42,7 +42,7 @@ pio run -e siberbox-s3-st7796s -t upload
 pio run -e siberbox-lite -t upload
 ```
 
-Windows geliştiricileri için otomatik COM port seçicili **PlatformIO + ESP-IDF terminal menüsü** ([scripts/god.ps1](./scripts/god.ps1)) dahildir:
+Windows geliştiricileri için otomatik COM port seçicili **PlatformIO + ESP-IDF terminal menüsü** ([scripts/god.ps1](./scripts/god.ps1) — detaylı rehber: [scripts/GOD_MENU.md](./scripts/GOD_MENU.md)) dahildir:
 
 ```powershell
 # Repoyu klonladıktan sonra doğrudan proje klasöründe çalıştır:
