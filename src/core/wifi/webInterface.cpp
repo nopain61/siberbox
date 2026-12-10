@@ -457,36 +457,118 @@ void configureWebServer() {
         serveWebUIFile(request, "index.js", "text/javascript", true, index_js, index_js_size);
     });
 
-    // System Info
+    // System Info (enriched with live SiberBox telemetry)
     server->on("/systeminfo", HTTP_GET, [](AsyncWebServerRequest *request) {
         if (checkUserWebAuth(request)) {
-            char response_body[300];
+            char response_body[640];
             uint64_t LittleFSTotalBytes = LittleFS.totalBytes();
             uint64_t LittleFSUsedBytes = LittleFS.usedBytes();
             uint64_t SDTotalBytes = SD.totalBytes();
             uint64_t SDUsedBytes = SD.usedBytes();
+            uint32_t heapFree = ESP.getFreeHeap();
+            uint32_t heapTotal = ESP.getHeapSize();
+            uint32_t psramFree = psramFound() ? ESP.getFreePsram() : 0;
+            uint32_t psramTotal = psramFound() ? ESP.getPsramSize() : 0;
+            uint32_t uptimeSec = millis() / 1000;
+            int rssi = WiFi.isConnected() ? WiFi.RSSI() : 0;
+            String ipStr = WiFi.isConnected() ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
+            String ssidStr = WiFi.isConnected() ? WiFi.SSID() : WiFi.softAPSSID();
+            ssidStr.replace("\"", "");
             snprintf(
                 response_body,
                 sizeof(response_body),
-                "{\"%s\":\"%s\",\"SD\":{\"%s\":\"%s\",\"%s\":\"%s\",\"%s\":\"%s\"},"
-                "\"LittleFS\":{\"%s\":\"%s\",\"%s\":\"%s\",\"%s\":\"%s\"}}",
-                "SIBERBOX_VERSION",
+                "{\"SIBERBOX_VERSION\":\"%s\","
+                "\"SD\":{\"free\":\"%s\",\"used\":\"%s\",\"total\":\"%s\"},"
+                "\"LittleFS\":{\"free\":\"%s\",\"used\":\"%s\",\"total\":\"%s\"},"
+                "\"heapFree\":%lu,\"heapTotal\":%lu,"
+                "\"psramFree\":%lu,\"psramTotal\":%lu,"
+                "\"uptime\":%lu,\"rssi\":%d,"
+                "\"ip\":\"%s\",\"ssid\":\"%s\","
+                "\"chip\":\"%s\",\"cpuMhz\":%lu}",
                 BRUCE_VERSION,
-                "free",
                 humanReadableSize(SDTotalBytes - SDUsedBytes).c_str(),
-                "used",
                 humanReadableSize(SDUsedBytes).c_str(),
-                "total",
                 humanReadableSize(SDTotalBytes).c_str(),
-                "free",
                 humanReadableSize(LittleFSTotalBytes - LittleFSUsedBytes).c_str(),
-                "used",
                 humanReadableSize(LittleFSUsedBytes).c_str(),
-                "total",
-                humanReadableSize(LittleFSTotalBytes).c_str()
+                humanReadableSize(LittleFSTotalBytes).c_str(),
+                (unsigned long)heapFree,
+                (unsigned long)heapTotal,
+                (unsigned long)psramFree,
+                (unsigned long)psramTotal,
+                (unsigned long)uptimeSec,
+                rssi,
+                ipStr.c_str(),
+                ssidStr.c_str(),
+                ESP.getChipModel(),
+                (unsigned long)ESP.getCpuFreqMHz()
             );
             request->send(200, "application/json", response_body);
         }
+    });
+
+    // Connect SiberBox to Home Wi-Fi or Phone Hotspot (AP+STA dual mode so phone keeps internet!)
+    server->on("/api/wifi/connect", HTTP_POST, [](AsyncWebServerRequest *request) {
+        if (!checkUserWebAuth(request)) { return; }
+        if (!request->hasArg("ssid") || request->arg("ssid").length() == 0) {
+            request->send(400, "application/json", "{\"ok\":false,\"msg\":\"SSID gerekli\"}");
+            return;
+        }
+        String ssid = request->arg("ssid");
+        String pwd = request->hasArg("pwd") ? request->arg("pwd") : "";
+        bruceConfig.addWifiCredential(ssid, pwd);
+        bruceConfig.setWifiAtStartup(1);
+        WiFi.mode(WIFI_AP_STA);
+        WiFi.begin(ssid.c_str(), pwd.c_str());
+        String resp = "{\"ok\":true,\"status\":\"connecting\",\"ssid\":\"" + ssid + "\"}";
+        request->send(200, "application/json", resp);
+    });
+
+    // Check STA connection status (IP, SSID, RSSI)
+    server->on("/api/wifi/status", HTTP_GET, [](AsyncWebServerRequest *request) {
+        if (!checkUserWebAuth(request)) { return; }
+        bool connected = (WiFi.status() == WL_CONNECTED);
+        String ssid = connected ? WiFi.SSID() : "";
+        ssid.replace("\"", "");
+        String ip = connected ? WiFi.localIP().toString() : "";
+        String apIp = WiFi.softAPIP().toString();
+        String resp = String("{\"connected\":") + (connected ? "true" : "false") +
+                      ",\"ssid\":\"" + ssid + "\"" +
+                      ",\"ip\":\"" + ip + "\"" +
+                      ",\"rssi\":" + String(connected ? WiFi.RSSI() : 0) +
+                      ",\"apIp\":\"" + apIp + "\"}";
+        request->send(200, "application/json", resp);
+    });
+
+    // Live Wi-Fi Scanner API for SiberBox Web Dashboard
+    server->on("/api/wifiscan", HTTP_GET, [](AsyncWebServerRequest *request) {
+        if (!checkUserWebAuth(request)) { return; }
+        int n = WiFi.scanComplete();
+        if (n == WIFI_SCAN_FAILED) {
+            WiFi.scanNetworks(true, true);
+            request->send(202, "application/json", "{\"status\":\"scanning\",\"nets\":[]}");
+            return;
+        }
+        if (n == WIFI_SCAN_RUNNING) {
+            request->send(202, "application/json", "{\"status\":\"scanning\",\"nets\":[]}");
+            return;
+        }
+        String json = "{\"status\":\"done\",\"nets\":[";
+        int limit = n > 25 ? 25 : n;
+        for (int i = 0; i < limit; i++) {
+            if (i > 0) json += ",";
+            String s = WiFi.SSID(i);
+            s.replace("\\", "\\\\");
+            s.replace("\"", "\\\"");
+            json += "{\"ssid\":\"" + s + "\",";
+            json += "\"bssid\":\"" + WiFi.BSSIDstr(i) + "\",";
+            json += "\"rssi\":" + String(WiFi.RSSI(i)) + ",";
+            json += "\"ch\":" + String(WiFi.channel(i)) + ",";
+            json += "\"enc\":" + String((int)WiFi.encryptionType(i)) + "}";
+        }
+        json += "]}";
+        WiFi.scanDelete();
+        request->send(200, "application/json", json);
     });
 
     // Get Screen

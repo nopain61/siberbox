@@ -9,28 +9,225 @@
   </head>
 
   <body>
-    <div class="container">
-      <div class="header">
-        <div class="title" onclick="Dialog.show('info')">
-          SiberBox [<span class="siberbox-version">dev</span>]
+    <div class="container sb-shell">
+      <div class="header sb-header">
+        <div class="sb-brand" onclick="Dialog.show('info')">
+          <span class="sb-dot"></span>
+          <span class="sb-logo">SIBER<span class="sb-accent">BOX</span></span>
+          <span class="sb-ver">[<span class="siberbox-version">dev</span>]</span>
         </div>
-        <div class="left-part">
-          <button class="btn-action act-oinput" data-action="serial">
-            Serial Cmd
-          </button>
-          <button class="btn-action act-navigation" onclick="openNavigator()">
-            Navigator
-          </button>
-        </div>
-        <div class="right-part">
-          <button class="btn-action" onclick="Dialog.show('settings')">
-            Settings
-          </button>
-          <button class="btn-action" onclick="window.location.href = '/logout'">
-            Log Out
-          </button>
+        <div class="sb-header-actions">
+          <button class="btn-action sb-btn-sm" onclick="Dialog.show('settings')">Ayarlar</button>
+          <button class="btn-action sb-btn-sm sb-btn-danger" onclick="window.location.href = '/logout'">Cikis</button>
         </div>
       </div>
+
+      <nav class="sb-tabs" role="tablist">
+        <button class="sb-tab active" data-tab="panel" onclick="sbSwitchTab('panel')">Panel</button>
+        <button class="sb-tab" data-tab="wifi" onclick="sbSwitchTab('wifi')">Wi-Fi</button>
+        <button class="sb-tab" data-tab="rf" onclick="sbSwitchTab('rf')">RF &amp; IR</button>
+        <button class="sb-tab" data-tab="ai" onclick="sbSwitchTab('ai')">AI</button>
+        <button class="sb-tab" data-tab="files" onclick="sbSwitchTab('files')">Dosyalar</button>
+        <button class="sb-tab" data-tab="console" onclick="sbSwitchTab('console')">Konsol</button>
+      </nav>
+
+      <!-- TAB 1: PANEL (DASHBOARD) -->
+      <section id="sb-tab-panel" class="sb-pane active">
+        <div class="sb-hero">
+          <div>
+            <div class="sb-hero-kicker">SIBERKONSEY // HEADLESS OPS</div>
+            <div class="sb-hero-title" id="sb-chip">ESP32-S3-N16R8</div>
+            <div class="sb-hero-sub" id="sb-net-line">Ag yukleniyor...</div>
+          </div>
+          <button class="sb-pill-btn" onclick="sbRefreshInfo()">Yenile</button>
+        </div>
+
+        <div class="sb-grid-2">
+          <div class="sb-stat">
+            <span class="sb-stat-lbl">RAM (Heap)</span>
+            <strong class="sb-stat-val" id="sb-heap">--</strong>
+          </div>
+          <div class="sb-stat">
+            <span class="sb-stat-lbl">PSRAM</span>
+            <strong class="sb-stat-val" id="sb-psram">--</strong>
+          </div>
+          <div class="sb-stat">
+            <span class="sb-stat-lbl">Depolama (FS)</span>
+            <strong class="sb-stat-val" id="sb-fs">--</strong>
+          </div>
+          <div class="sb-stat">
+            <span class="sb-stat-lbl">Calisma Suresi</span>
+            <strong class="sb-stat-val" id="sb-uptime">--</strong>
+          </div>
+        </div>
+
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>RGB LED (WS2812B)</span>
+            <span class="sb-badge">GPIO 2</span>
+          </div>
+          <div class="sb-swatches">
+            <button class="sb-swatch" style="--c:#00f0ff" onclick="sbLedHex('00f0ff')">Cyan</button>
+            <button class="sb-swatch" style="--c:#00ff88" onclick="sbLedHex('00ff88')">Matrix</button>
+            <button class="sb-swatch" style="--c:#ff2e63" onclick="sbLedHex('ff2e63')">Kirmizi</button>
+            <button class="sb-swatch" style="--c:#ffb800" onclick="sbLedHex('ffb800')">Amber</button>
+            <button class="sb-swatch" style="--c:#a855f7" onclick="sbLedHex('a855f7')">Mor</button>
+            <button class="sb-swatch sb-swatch-off" onclick="sbCmd('led off')">Kapali</button>
+          </div>
+          <div class="sb-row">
+            <input type="color" id="sb-led-color" value="#00f0ff" class="sb-color-inp" />
+            <button class="sb-btn sb-btn-cyan" onclick="sbLedHex(document.getElementById('sb-led-color').value.slice(1))">Rengi Uygula</button>
+          </div>
+        </div>
+
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>Hizli Donanim Kontrolleri</span>
+            <span class="sb-badge">SiberBox-S3</span>
+          </div>
+          <div class="sb-actions-grid">
+            <button class="sb-btn" onclick="sbCmd('tone 1400 120')">Buzzer Bip</button>
+            <button class="sb-btn" onclick="sbCmd('i2c')">I2C Tara</button>
+            <button class="sb-btn" onclick="sbCmd('info')">Cihaz Bilgisi</button>
+            <button class="sb-btn" onclick="openNavigator()">Navigator</button>
+            <button class="sb-btn sb-btn-warn" onclick="sbCmd('sleep')">Uyku Modu</button>
+            <button class="sb-btn sb-btn-danger" onclick="if(confirm('SiberBox yeniden baslatilsin mi?')) sbCmd('reboot')">Yeniden Baslat</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: WI-FI -->
+      <section id="sb-tab-wifi" class="sb-pane">
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>Wi-Fi / Hotspot'a Baglan (STA)</span>
+            <span class="sb-badge">Internet Kesilmez</span>
+          </div>
+          <div class="sb-muted" style="margin-bottom:8px">
+            Ev Wi-Fi veya telefon Hotspot bilgilerini gir; SiberBox AP+STA modda baglanir, telefonunun interneti kesilmez.
+          </div>
+          <div class="sb-stack">
+            <input type="text" id="sb-sta-ssid" class="sb-input" placeholder="Wi-Fi veya Hotspot adi (SSID)" />
+            <input type="password" id="sb-sta-pwd" class="sb-input" placeholder="Wi-Fi sifresi" />
+            <button class="sb-btn sb-btn-emerald sb-full" id="sb-sta-btn" onclick="sbConnectSta()">Kaydet &amp; Baglan</button>
+          </div>
+          <div id="sb-sta-status" class="sb-sta-box hidden"></div>
+        </div>
+
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>Canli Wi-Fi Tarayici</span>
+            <button class="sb-pill-btn" id="sb-wifi-scan-btn" onclick="sbScanWifi()">Aglari Tara</button>
+          </div>
+          <div id="sb-wifi-status" class="sb-muted">Aglari tara — bir aga dokununca yukaridaki SSID kutusuna otomatik dolar.</div>
+          <div id="sb-wifi-list" class="sb-wifi-list"></div>
+        </div>
+
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>Ag &amp; Analiz Komutlari</span>
+            <span class="sb-badge">2.4 GHz</span>
+          </div>
+          <div class="sb-actions-grid">
+            <button class="sb-btn sb-btn-cyan" onclick="sbCmd('arp')">ARP Host Tara</button>
+            <button class="sb-btn" onclick="sbCmd('wifi')">Wi-Fi Durum</button>
+            <button class="sb-btn" onclick="sbCmd('sniffer')">Paket Sniffer</button>
+            <button class="sb-btn" onclick="sbCmd('responder')">Responder</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: RF, IR, NFC & BADUSB -->
+      <section id="sb-tab-rf" class="sb-pane">
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>Sub-GHz RF (CC1101)</span>
+            <span class="sb-badge">433 / 315 MHz</span>
+          </div>
+          <div class="sb-actions-grid">
+            <button class="sb-btn sb-btn-cyan" onclick="sbCmd('rf scan')">Frekans Tara</button>
+            <button class="sb-btn" onclick="sbCmd('rf rx 433920000')">Dinle 433.92</button>
+            <button class="sb-btn" onclick="sbCmd('rf rx 315000000')">Dinle 315.00</button>
+            <button class="sb-btn" onclick="sbCmd('rf selftest')">CC1101 Test</button>
+          </div>
+        </div>
+
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>Kizilotesi (IR TX / RX)</span>
+            <span class="sb-badge">GPIO 5 / 6</span>
+          </div>
+          <div class="sb-actions-grid">
+            <button class="sb-btn sb-btn-cyan" onclick="sbCmd('ir rx')">IR Sinyal Oku</button>
+            <button class="sb-btn" onclick="sbCmd('ir tx NEC 0x00 0x45')">NEC Power TX</button>
+          </div>
+        </div>
+
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>NFC / RFID (PN532)</span>
+            <span class="sb-badge">I2C 7/8</span>
+          </div>
+          <div class="sb-actions-grid">
+            <button class="sb-btn sb-btn-cyan" onclick="sbCmd('nfc read')">Kart Oku</button>
+            <button class="sb-btn" onclick="sbCmd('nfc info')">Kart Bilgisi</button>
+            <button class="sb-btn" onclick="sbCmd('nfc clone')">Klonla</button>
+            <button class="sb-btn" onclick="sbCmd('nfc test')">PN532 Test</button>
+          </div>
+        </div>
+
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>BadUSB Hizli Calistir</span>
+            <span class="sb-badge">USB-HID</span>
+          </div>
+          <textarea id="sb-badusb-txt" class="sb-textarea" rows="3" placeholder="Ornek:&#10;STRING Merhaba SiberBox!&#10;ENTER"></textarea>
+          <button class="sb-btn sb-btn-emerald sb-full" onclick="sbRunBadUsb()">BadUSB Calistir</button>
+        </div>
+      </section>
+
+      <!-- TAB 4: AI ASISTAN (GEMINI + OPENAI / OPENROUTER) -->
+      <section id="sb-tab-ai" class="sb-pane">
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>SiberBox AI Ayarlari</span>
+            <button class="sb-pill-btn" onclick="document.getElementById('sb-ai-cfg').classList.toggle('hidden')">Gizle / Ac</button>
+          </div>
+          <div id="sb-ai-cfg" class="sb-stack">
+            <select id="sb-ai-provider" class="sb-input" onchange="sbAiProviderChanged()">
+              <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
+              <option value="openai">OpenAI / OpenRouter (gpt-4o-mini)</option>
+            </select>
+            <input type="text" id="sb-ai-model" class="sb-input" placeholder="Model (ornek: gemini-2.5-flash)" />
+            <input type="text" id="sb-ai-url" class="sb-input hidden" placeholder="Endpoint URL (OpenAI/OpenRouter)" />
+            <input type="password" id="sb-ai-key" class="sb-input" placeholder="API Anahtari (sadece tarayicida saklanir)" />
+            <button class="sb-btn sb-btn-cyan sb-full" onclick="sbSaveAiConfig()">Ayarlari Kaydet</button>
+          </div>
+        </div>
+
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>SiberBox AI Asistan</span>
+            <button class="sb-pill-btn" onclick="sbClearAiChat()">Temizle</button>
+          </div>
+          <div class="sb-chips">
+            <button class="sb-chip" onclick="sbAiQuick('wifi')">Wi-Fi Analiz Et</button>
+            <button class="sb-chip" onclick="sbAiQuick('sys')">Sistem Ozeti</button>
+            <button class="sb-chip" onclick="sbAiQuick('led')">LED + Bip Komutu</button>
+            <button class="sb-chip" onclick="sbAiQuick('badusb')">Ornek BadUSB Yaz</button>
+          </div>
+          <div id="sb-ai-chat" class="sb-ai-chat">
+            <div class="sb-ai-msg sb-ai-bot">Merhaba! Ben <b>SiberBox AI</b>. API anahtarini yukaridan kaydedip soru sorabilir, Wi-Fi taramalarini analiz ettirebilir veya urettigim komutlari tek tikla SiberBox'ta calistirabilirsin.</div>
+          </div>
+          <div class="sb-row" style="margin-top:10px">
+            <input type="text" id="sb-ai-inp" class="sb-input" placeholder="AI'a ne yaptiralim? (ornek: LED'i yesil yap ve bip cal)" onkeydown="if(event.key==='Enter') sbSendAi()" />
+            <button class="sb-btn sb-btn-emerald" id="sb-ai-send" onclick="sbSendAi()">Sor</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: DOSYALAR (EXISTING FILE MANAGER PRESERVED) -->
+      <section id="sb-tab-files" class="sb-pane">
       <div class="free-space">
         <span
           class="btn-action act-browse block-space free-sd"
@@ -213,7 +410,33 @@
           <tbody></tbody>
         </table>
       </div>
+      </section>
+
+      <!-- TAB 5: KONSOL (SERIAL CLI) -->
+      <section id="sb-tab-console" class="sb-pane">
+        <div class="sb-card">
+          <div class="sb-card-head">
+            <span>SiberBox Serial Konsol</span>
+            <button class="sb-pill-btn" onclick="document.getElementById('sb-term-log').textContent=''">Temizle</button>
+          </div>
+          <div class="sb-chips">
+            <button class="sb-chip" onclick="sbCmd('help')">help</button>
+            <button class="sb-chip" onclick="sbCmd('info')">info</button>
+            <button class="sb-chip" onclick="sbCmd('free')">free</button>
+            <button class="sb-chip" onclick="sbCmd('uptime')">uptime</button>
+            <button class="sb-chip" onclick="sbCmd('i2c')">i2c</button>
+            <button class="sb-chip" onclick="sbCmd('led hex 00f0ff')">led cyan</button>
+            <button class="sb-chip" onclick="sbCmd('tone 1200 100')">beep</button>
+          </div>
+          <pre id="sb-term-log" class="sb-term-log">[SiberBox] Konsol hazir. Komut girin veya yukaridan secin.</pre>
+          <div class="sb-row">
+            <input type="text" id="sb-term-inp" class="sb-input" placeholder="Komut yaz (ornek: led hex 00ff88)" onkeydown="if(event.key==='Enter') sbSendConsole()" />
+            <button class="sb-btn sb-btn-cyan" onclick="sbSendConsole()">Gonder</button>
+          </div>
+        </div>
+      </section>
     </div>
+    <div id="sb-toast" class="sb-toast hidden"></div>
     <template id="t">
       <table>
         <tr class="path-row">

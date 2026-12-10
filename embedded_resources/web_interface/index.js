@@ -1721,3 +1721,442 @@ window.addEventListener("popstate", (event) => {
     }, 100); // Small delay to ensure the file list is loaded first
   }
 })();
+
+
+/* ==========================================================================
+   SiberBox // SiberKonsey Dashboard Controller
+   ========================================================================== */
+function sbToast(msg) {
+  const el = document.getElementById("sb-toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(window._sbToastTimer);
+  window._sbToastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
+}
+
+function sbLog(line) {
+  const el = document.getElementById("sb-term-log");
+  if (!el) return;
+  const t = new Date().toLocaleTimeString();
+  el.textContent += `\n[${t}] ${line}`;
+  el.scrollTop = el.scrollHeight;
+}
+
+function sbSwitchTab(tab) {
+  document.querySelectorAll(".sb-tab").forEach((b) => {
+    b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+  });
+  document.querySelectorAll(".sb-pane").forEach((p) => {
+    p.classList.toggle("active", p.id === "sb-tab-" + tab);
+  });
+}
+
+async function sbCmd(cmnd) {
+  if (!cmnd || !cmnd.trim()) return;
+  const c = cmnd.trim();
+  sbLog("> " + c);
+  try {
+    const fd = new URLSearchParams();
+    fd.append("cmnd", c);
+    const res = await fetch("/cm", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: fd.toString(),
+    });
+    const txt = await res.text();
+    sbLog(txt || "OK");
+    sbToast("Komut gonderildi: " + c);
+  } catch (err) {
+    sbLog("HATA: " + err.message);
+    sbToast("Baglanti hatasi!");
+  }
+}
+
+function sbLedHex(hex) {
+  const clean = String(hex).replace(/^#/, "").trim();
+  if (clean.length === 6) {
+    sbCmd("led hex " + clean);
+  }
+}
+
+function sbSendConsole() {
+  const inp = document.getElementById("sb-term-inp");
+  if (!inp || !inp.value.trim()) return;
+  const val = inp.value.trim();
+  inp.value = "";
+  sbCmd(val);
+}
+
+function sbRunBadUsb() {
+  const ta = document.getElementById("sb-badusb-txt");
+  if (!ta || !ta.value.trim()) {
+    sbToast("Once BadUSB scripti yaz!");
+    return;
+  }
+  sbCmd("badusb run_from_buffer " + ta.value.trim());
+}
+
+function sbFmtBytes(b) {
+  if (!b || b <= 0) return "0 KB";
+  if (b >= 1048576) return (b / 1048576).toFixed(2) + " MB";
+  return Math.round(b / 1024) + " KB";
+}
+
+function sbFmtUptime(sec) {
+  sec = Number(sec) || 0;
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return h > 0 ? `${h}s ${m}dk` : `${m}dk ${s}sn`;
+}
+
+async function sbRefreshInfo() {
+  try {
+    const r = await fetch("/systeminfo");
+    if (!r.ok) return;
+    const d = await r.json();
+    const set = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    };
+    if (d.chip) set("sb-chip", `${d.chip} @ ${d.cpuMhz || 240}MHz`);
+    if (d.ip) {
+      const rssiTxt = d.rssi ? ` (${d.rssi} dBm)` : " (AP)";
+      set("sb-net-line", `${d.ssid || "SiberBox"}  |  ${d.ip}${rssiTxt}`);
+    }
+    if (d.heapTotal) set("sb-heap", `${sbFmtBytes(d.heapFree)} / ${sbFmtBytes(d.heapTotal)}`);
+    if (d.psramTotal) set("sb-psram", `${sbFmtBytes(d.psramFree)} / ${sbFmtBytes(d.psramTotal)}`);
+    if (d.LittleFS) set("sb-fs", `${d.LittleFS.used} / ${d.LittleFS.total}`);
+    if (typeof d.uptime === "number") set("sb-uptime", sbFmtUptime(d.uptime));
+  } catch (_) {}
+}
+
+async function sbScanWifi() {
+  const btn = document.getElementById("sb-wifi-scan-btn");
+  const st = document.getElementById("sb-wifi-status");
+  const list = document.getElementById("sb-wifi-list");
+  if (!btn || !st || !list) return;
+  btn.disabled = true;
+  st.textContent = "2.4 GHz aglar taraniyor...";
+  try {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const r = await fetch("/api/wifiscan");
+      const d = await r.json();
+      if (d.status === "done") {
+        const nets = (d.nets || []).sort((a, b) => b.rssi - a.rssi);
+        st.textContent = `${nets.length} ag bulundu.`;
+        list.innerHTML = nets
+          .map((n) => {
+            const name = n.ssid ? n.ssid.replace(/</g, "&lt;") : "(Gizli Ag)";
+            const sec = n.enc === 0 ? "ACIK" : "WPA";
+            return `<div class="sb-wifi-item">
+              <div>
+                <div class="sb-wifi-ssid">${name}</div>
+                <div class="sb-wifi-meta">CH ${n.ch} | ${sec} | ${n.bssid}</div>
+              </div>
+              <div class="sb-wifi-rssi">${n.rssi} dBm</div>
+            </div>`;
+          })
+          .join("");
+        break;
+      }
+      await new Promise((res) => setTimeout(res, 1100));
+    }
+  } catch (e) {
+    st.textContent = "Tarama hatasi: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+window.addEventListener("load", () => {
+  sbRefreshInfo();
+  setInterval(sbRefreshInfo, 10000);
+});
+
+
+/* ==========================================================================
+   SiberBox // Wi-Fi STA Connector & AI Assistant (Gemini + OpenAI)
+   ========================================================================== */
+window._sbLastWifiNets = [];
+window._sbLastSysInfo = null;
+
+function sbPickWifiSsid(ssid) {
+  const inp = document.getElementById("sb-sta-ssid");
+  if (inp) {
+    inp.value = ssid;
+    inp.focus();
+    sbToast("SSID secildi: " + ssid);
+  }
+}
+
+async function sbConnectSta() {
+  const ssid = (document.getElementById("sb-sta-ssid")?.value || "").trim();
+  const pwd = document.getElementById("sb-sta-pwd")?.value || "";
+  const box = document.getElementById("sb-sta-status");
+  const btn = document.getElementById("sb-sta-btn");
+  if (!ssid) {
+    sbToast("Wi-Fi / Hotspot adini gir!");
+    return;
+  }
+  btn.disabled = true;
+  box.classList.remove("hidden");
+  box.textContent = `"${ssid}" agina baglaniliyor (AP+STA)...`;
+  try {
+    const fd = new URLSearchParams();
+    fd.append("ssid", ssid);
+    fd.append("pwd", pwd);
+    const res = await fetch("/api/wifi/connect", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: fd.toString(),
+    });
+    const d = await res.json();
+    if (!d.ok) {
+      box.textContent = "Hata: " + (d.msg || "Baglanti baslatilamadi");
+      btn.disabled = false;
+      return;
+    }
+    let connected = false;
+    for (let i = 0; i < 12; i++) {
+      await new Promise((r) => setTimeout(r, 1200));
+      const sr = await fetch("/api/wifi/status");
+      const sd = await sr.json();
+      if (sd.connected && sd.ip) {
+        connected = true;
+        box.textContent = `BAGLANDI! Ag: ${sd.ssid} | IP: http://${sd.ip} (${sd.rssi} dBm)\nArtik telefonunu "${sd.ssid}" agina (veya Hotspot'una) alip http://siberbox.local veya http://${sd.ip} ile internetin kesilmeden baglanabilirsin!`;
+        sbToast("Wi-Fi baglandi: " + sd.ip);
+        sbRefreshInfo();
+        break;
+      }
+      box.textContent = `"${ssid}" agina baglaniliyor... (${i + 1}/12)`;
+    }
+    if (!connected) {
+      box.textContent = `"${ssid}" kaydedildi ama henuz IP alinamadi. Sifre dogruysa ve ag 2.4 GHz ise SiberBox acilista otomatik baglanir.`;
+    }
+  } catch (e) {
+    box.textContent = "Istek hatasi: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Override sbScanWifi item click to auto-fill SSID & cache nets for AI
+const _origSbScanWifi = sbScanWifi;
+sbScanWifi = async function () {
+  const btn = document.getElementById("sb-wifi-scan-btn");
+  const st = document.getElementById("sb-wifi-status");
+  const list = document.getElementById("sb-wifi-list");
+  if (!btn || !st || !list) return;
+  btn.disabled = true;
+  st.textContent = "2.4 GHz aglar taraniyor...";
+  try {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const r = await fetch("/api/wifiscan");
+      const d = await r.json();
+      if (d.status === "done") {
+        const nets = (d.nets || []).sort((a, b) => b.rssi - a.rssi);
+        window._sbLastWifiNets = nets;
+        st.textContent = `${nets.length} ag bulundu. Baglanmak istedigine dokun.`;
+        list.innerHTML = nets
+          .map((n) => {
+            const rawName = n.ssid || "";
+            const name = rawName ? rawName.replace(/</g, "&lt;") : "(Gizli Ag)";
+            const safeAttr = rawName.replace(/'/g, "\\'");
+            const sec = n.enc === 0 ? "ACIK" : "WPA";
+            return `<div class="sb-wifi-item" style="cursor:pointer" onclick="sbPickWifiSsid('${safeAttr}')">
+              <div>
+                <div class="sb-wifi-ssid">${name}</div>
+                <div class="sb-wifi-meta">CH ${n.ch} | ${sec} | ${n.bssid}</div>
+              </div>
+              <div class="sb-wifi-rssi">${n.rssi} dBm</div>
+            </div>`;
+          })
+          .join("");
+        break;
+      }
+      await new Promise((res) => setTimeout(res, 1100));
+    }
+  } catch (e) {
+    st.textContent = "Tarama hatasi: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// --- SiberBox AI Assistant ---
+const SB_AI_SYS_PROMPT = `Sen SiberBox-S3 (ESP32-S3-N16R8) donanim guvenlik asistanisin. Kisa, net Turkce cevap ver.
+Cihazda dogrudan calistirabilecegin CLI komutlari:
+- led hex <6_hane_hex>  |  led off
+- tone <frekans_hz> <sure_ms>
+- rf scan  |  rf rx 433920000  |  rf selftest
+- ir rx  |  ir tx NEC 0x00 0x45
+- nfc read  |  nfc info  |  nfc test
+- arp  |  i2c  |  info  |  free  |  reboot
+- badusb run_from_buffer <ducky_script>
+Kullanici cihazda bir islem yaptirmak isterse, calistirilacak komutlari tek satirda bir komut olacak sekilde mutlaka \`\`\`siberbox ... \`\`\` kod blogu icine yaz.`;
+
+function sbLoadAiConfig() {
+  const prov = localStorage.getItem("sb_ai_provider") || "gemini";
+  const model = localStorage.getItem("sb_ai_model") || (prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini");
+  const url = localStorage.getItem("sb_ai_url") || "https://api.openai.com/v1/chat/completions";
+  const key = localStorage.getItem("sb_ai_key") || "";
+  const pEl = document.getElementById("sb-ai-provider");
+  const mEl = document.getElementById("sb-ai-model");
+  const uEl = document.getElementById("sb-ai-url");
+  const kEl = document.getElementById("sb-ai-key");
+  if (pEl) pEl.value = prov;
+  if (mEl) mEl.value = model;
+  if (uEl) {
+    uEl.value = url;
+    uEl.classList.toggle("hidden", prov === "gemini");
+  }
+  if (kEl) kEl.value = key;
+  if (key) {
+    document.getElementById("sb-ai-cfg")?.classList.add("hidden");
+  }
+}
+
+function sbAiProviderChanged() {
+  const prov = document.getElementById("sb-ai-provider")?.value || "gemini";
+  const mEl = document.getElementById("sb-ai-model");
+  const uEl = document.getElementById("sb-ai-url");
+  if (mEl) mEl.value = prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini";
+  if (uEl) uEl.classList.toggle("hidden", prov === "gemini");
+}
+
+function sbSaveAiConfig() {
+  const prov = document.getElementById("sb-ai-provider")?.value || "gemini";
+  const model = (document.getElementById("sb-ai-model")?.value || "").trim() || (prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini");
+  const url = (document.getElementById("sb-ai-url")?.value || "").trim() || "https://api.openai.com/v1/chat/completions";
+  const key = (document.getElementById("sb-ai-key")?.value || "").trim();
+  localStorage.setItem("sb_ai_provider", prov);
+  localStorage.setItem("sb_ai_model", model);
+  localStorage.setItem("sb_ai_url", url);
+  localStorage.setItem("sb_ai_key", key);
+  document.getElementById("sb-ai-cfg")?.classList.add("hidden");
+  sbToast("AI ayarlari kaydedildi!");
+}
+
+function sbClearAiChat() {
+  const chat = document.getElementById("sb-ai-chat");
+  if (chat) chat.innerHTML = '<div class="sb-ai-msg sb-ai-bot">Sohbet temizlendi. Ne yaptiralim?</div>';
+}
+
+function sbAppendAiMsg(role, text) {
+  const chat = document.getElementById("sb-ai-chat");
+  if (!chat) return;
+  const div = document.createElement("div");
+  div.className = "sb-ai-msg " + (role === "user" ? "sb-ai-user" : "sb-ai-bot");
+  div.textContent = text;
+
+  if (role === "bot") {
+    const m = text.match(/```(?:siberbox|badusb)?\s*\n([\s\S]*?)```/i);
+    if (m && m[1] && m[1].trim()) {
+      const cmdBlock = m[1].trim();
+      const btn = document.createElement("button");
+      btn.className = "sb-ai-run-btn";
+      btn.textContent = "SiberBox'ta Calistir";
+      btn.onclick = async () => {
+        const lines = cmdBlock.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        for (const l of lines) {
+          await sbCmd(l);
+          await new Promise((r) => setTimeout(r, 250));
+        }
+      };
+      div.appendChild(document.createElement("br"));
+      div.appendChild(btn);
+    }
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function sbAiQuick(kind) {
+  if (kind === "wifi") {
+    if (!window._sbLastWifiNets.length) {
+      sbToast("Once aglar taraniyor...");
+      await sbScanWifi();
+    }
+    const summary = window._sbLastWifiNets.slice(0, 12).map((n) => `${n.ssid || "(gizli)"} CH${n.ch} ${n.rssi}dBm ${n.enc === 0 ? "ACIK" : "WPA"}`).join("\n");
+    return sbSendAi(`Su Wi-Fi tarama sonuclarini guvenlik acisindan kisa analiz et:\n${summary || "Ag bulunamadi"}`);
+  }
+  if (kind === "sys") {
+    const r = await fetch("/systeminfo").then((x) => x.json()).catch(() => ({}));
+    return sbSendAi(`SiberBox sistem bilgilerini ozetle: ${JSON.stringify(r)}`);
+  }
+  if (kind === "led") {
+    return sbSendAi("SiberBox LED'ini siber yesil (#00ff88) yapip 1400Hz 150ms bip calan komutu ver.");
+  }
+  if (kind === "badusb") {
+    return sbSendAi("Windows'ta Notepad acip 'SiberBox Hazir!' yazan zararsiz test BadUSB komutu ver.");
+  }
+}
+
+async function sbSendAi(overridePrompt) {
+  const inp = document.getElementById("sb-ai-inp");
+  const btn = document.getElementById("sb-ai-send");
+  const prompt = (overridePrompt || inp?.value || "").trim();
+  if (!prompt) return;
+  if (!overridePrompt && inp) inp.value = "";
+
+  const prov = localStorage.getItem("sb_ai_provider") || "gemini";
+  const model = localStorage.getItem("sb_ai_model") || (prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini");
+  const url = localStorage.getItem("sb_ai_url") || "https://api.openai.com/v1/chat/completions";
+  const key = localStorage.getItem("sb_ai_key") || "";
+
+  if (!key) {
+    document.getElementById("sb-ai-cfg")?.classList.remove("hidden");
+    sbToast("Once API anahtarini girip kaydet!");
+    return;
+  }
+
+  sbAppendAiMsg("user", prompt);
+  if (btn) btn.disabled = true;
+
+  try {
+    let reply = "";
+    if (prov === "gemini") {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SB_AI_SYS_PROMPT }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "Gemini API hatasi");
+      reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "(Bos yanit)";
+    } else {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + key,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: SB_AI_SYS_PROMPT },
+            { role: "user", content: prompt },
+          ],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || "OpenAI API hatasi");
+      reply = data.choices?.[0]?.message?.content || "(Bos yanit)";
+    }
+    sbAppendAiMsg("bot", reply);
+  } catch (err) {
+    sbAppendAiMsg("bot", "Hata: " + err.message + "\n(Not: Telefonunun interneti acik olmali — Wi-Fi sekmesinden STA/Hotspot moduna baglan!)");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+window.addEventListener("load", () => {
+  sbLoadAiConfig();
+});
