@@ -2,7 +2,7 @@
 
 **SiberBox** ([github.com/nopain61/siberbox](https://github.com/nopain61/siberbox) • [siberkonsey.com](https://siberkonsey.com)), **ekransız (Headless WebUI)** çalışabilen ve tüm RF/NFC/IR/Depolama modüllerinin **2.54 mm soketlerle tak-çalıştır** bağlanabildiği açık kaynaklı modüler ESP32 PCB ailesidir.
 
-İki kardeş karttan oluşur (aynı `70 × 50 mm` boyut ve aynı tak-çalıştır modül düzeni):
+İki kardeş karttan oluşur (**SiberBox-S3:** `80 × 55 mm` 0-DRC tamamlanmış PCB, **SiberBox-Lite:** `ESP32-WROOM-32` hafif sürüm):
 
 | Özellik | **SiberBox-S3 (Full)** | **SiberBox-Lite (Hafif)** |
 |---|---|---|
@@ -25,7 +25,8 @@
 
 ## 1. Fiziksel Tasarım ve Elle Lehimleme Kuralları
 
-- **PCB Boyutu:** `70 mm × 50 mm`, 2 katmanlı FR4, 1.6 mm kalınlık.
+- **PCB Boyutu (SiberBox-S3 Final):** `80 mm × 55 mm`, 2 katmanlı FR4, 1.6 mm kalınlık — **EasyEDA Pro DRC: `PASSED` (0 hata, 0 uyarı, 56 bileşen, 699 yol, 59 via, Top+Bottom U-kesitli GND bakır dökümü)**.
+- **Üretim & Malzeme Dosyaları:** [SiberBox-S3_BOM.csv](./SiberBox-S3_BOM.csv) • ![SiberBox-S3 PCB Önizleme](./SiberBox-S3_PCB_Preview.png)
 - **Elle Lehimleme Standartları:**
   - Tüm direnç ve kondansatörler: **0805** (`C11` 47 µF NRF24 kondansatörü **1206**).
   - Transistörler: **SOT-23** (`SS8050` NPN, `AO3401A` P-MOSFET).
@@ -34,7 +35,7 @@
   - USB-C: **16-pin elle lehimlenebilir** (`TYPE-C-31-M-12`).
   - Tüm RF/NFC/GPS/Ekran bağlantıları: **2.54 mm dişi pin header**.
 
-### Önerilen Kart Yerleşimi (`70 × 50 mm`)
+### Kart Yerleşimi (`80 × 55 mm`)
 
 ```text
 +-------------------------------------------------------------------+
