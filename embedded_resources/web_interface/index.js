@@ -1998,19 +1998,27 @@ Cihazda dogrudan calistirabilecegin CLI komutlari:
 Kullanici cihazda bir islem yaptirmak isterse, calistirilacak komutlari tek satirda bir komut olacak sekilde mutlaka \`\`\`siberbox ... \`\`\` kod blogu icine yaz.`;
 
 function sbLoadAiConfig() {
-  const prov = localStorage.getItem("sb_ai_provider") || "gemini";
-  const model = localStorage.getItem("sb_ai_model") || (prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini");
+  const prov = localStorage.getItem("sb_ai_provider") || "openrouter";
+  const defModel = prov === "openrouter" ? "openrouter/free" : prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini";
+  const model = localStorage.getItem("sb_ai_model") || defModel;
   const url = localStorage.getItem("sb_ai_url") || "https://api.openai.com/v1/chat/completions";
   const key = localStorage.getItem("sb_ai_key") || "";
   const pEl = document.getElementById("sb-ai-provider");
   const mEl = document.getElementById("sb-ai-model");
   const uEl = document.getElementById("sb-ai-url");
   const kEl = document.getElementById("sb-ai-key");
+  const orRow = document.getElementById("sb-or-row");
+  const orSel = document.getElementById("sb-or-select");
   if (pEl) pEl.value = prov;
   if (mEl) mEl.value = model;
+  if (orRow) orRow.classList.toggle("hidden", prov !== "openrouter");
+  if (orSel && prov === "openrouter") {
+    const hasOpt = Array.from(orSel.options).some((o) => o.value === model);
+    if (hasOpt) orSel.value = model;
+  }
   if (uEl) {
     uEl.value = url;
-    uEl.classList.toggle("hidden", prov === "gemini");
+    uEl.classList.toggle("hidden", prov !== "openai");
   }
   if (kEl) kEl.value = key;
   if (key) {
@@ -2018,17 +2026,62 @@ function sbLoadAiConfig() {
   }
 }
 
+function sbOrModelPicked() {
+  const sel = document.getElementById("sb-or-select");
+  const mEl = document.getElementById("sb-ai-model");
+  if (sel && mEl && sel.value) {
+    mEl.value = sel.value;
+    localStorage.setItem("sb_ai_model", sel.value);
+    sbToast("Model secildi: " + sel.value);
+  }
+}
+
+async function sbFetchOpenRouterFree() {
+  const btn = document.getElementById("sb-or-refresh");
+  const sel = document.getElementById("sb-or-select");
+  if (!sel) return;
+  if (btn) btn.disabled = true;
+  sbToast("OpenRouter ucretsiz modeller cekiliyor...");
+  try {
+    const res = await fetch("https://openrouter.ai/api/v1/models");
+    const data = await res.json();
+    const freeModels = (data.data || [])
+      .filter((m) => m.id && (m.id.endsWith(":free") || (m.pricing && Number(m.pricing.prompt) === 0 && Number(m.pricing.completion) === 0)))
+      .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
+    sel.innerHTML = '<option value="openrouter/free">openrouter/free (Otomatik En Iyi Ucretsiz)</option>';
+    freeModels.forEach((m) => {
+      if (m.id === "openrouter/free") return;
+      const opt = document.createElement("option");
+      opt.value = m.id;
+      opt.textContent = (m.name || m.id).replace(/\s*\(free\)/i, "") + " (:free)";
+      sel.appendChild(opt);
+    });
+    const cur = document.getElementById("sb-ai-model")?.value;
+    if (cur && Array.from(sel.options).some((o) => o.value === cur)) sel.value = cur;
+    sbToast(`${freeModels.length} ucretsiz model yuklendi!`);
+  } catch (e) {
+    sbToast("Liste alinamadi (internet acik mi?)");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 function sbAiProviderChanged() {
-  const prov = document.getElementById("sb-ai-provider")?.value || "gemini";
+  const prov = document.getElementById("sb-ai-provider")?.value || "openrouter";
   const mEl = document.getElementById("sb-ai-model");
   const uEl = document.getElementById("sb-ai-url");
-  if (mEl) mEl.value = prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini";
-  if (uEl) uEl.classList.toggle("hidden", prov === "gemini");
+  const orRow = document.getElementById("sb-or-row");
+  if (orRow) orRow.classList.toggle("hidden", prov !== "openrouter");
+  if (mEl) {
+    mEl.value = prov === "openrouter" ? (document.getElementById("sb-or-select")?.value || "openrouter/free") : prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini";
+  }
+  if (uEl) uEl.classList.toggle("hidden", prov !== "openai");
 }
 
 function sbSaveAiConfig() {
-  const prov = document.getElementById("sb-ai-provider")?.value || "gemini";
-  const model = (document.getElementById("sb-ai-model")?.value || "").trim() || (prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini");
+  const prov = document.getElementById("sb-ai-provider")?.value || "openrouter";
+  const defModel = prov === "openrouter" ? "openrouter/free" : prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini";
+  const model = (document.getElementById("sb-ai-model")?.value || "").trim() || defModel;
   const url = (document.getElementById("sb-ai-url")?.value || "").trim() || "https://api.openai.com/v1/chat/completions";
   const key = (document.getElementById("sb-ai-key")?.value || "").trim();
   localStorage.setItem("sb_ai_provider", prov);
@@ -2101,9 +2154,12 @@ async function sbSendAi(overridePrompt) {
   if (!prompt) return;
   if (!overridePrompt && inp) inp.value = "";
 
-  const prov = localStorage.getItem("sb_ai_provider") || "gemini";
-  const model = localStorage.getItem("sb_ai_model") || (prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini");
-  const url = localStorage.getItem("sb_ai_url") || "https://api.openai.com/v1/chat/completions";
+  const prov = localStorage.getItem("sb_ai_provider") || "openrouter";
+  const defModel = prov === "openrouter" ? "openrouter/free" : prov === "gemini" ? "gemini-2.5-flash" : "gpt-4o-mini";
+  const model = localStorage.getItem("sb_ai_model") || defModel;
+  const url = prov === "openrouter"
+    ? "https://openrouter.ai/api/v1/chat/completions"
+    : (localStorage.getItem("sb_ai_url") || "https://api.openai.com/v1/chat/completions");
   const key = localStorage.getItem("sb_ai_key") || "";
 
   if (!key) {
@@ -2131,12 +2187,17 @@ async function sbSendAi(overridePrompt) {
       if (!res.ok) throw new Error(data.error?.message || "Gemini API hatasi");
       reply = data.candidates?.[0]?.content?.parts?.[0]?.text || "(Bos yanit)";
     } else {
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + key,
+      };
+      if (prov === "openrouter") {
+        headers["HTTP-Referer"] = "https://siberkonsey.com";
+        headers["X-Title"] = "SiberBox AI";
+      }
       const res = await fetch(url, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + key,
-        },
+        headers,
         body: JSON.stringify({
           model,
           messages: [
@@ -2146,7 +2207,7 @@ async function sbSendAi(overridePrompt) {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || "OpenAI API hatasi");
+      if (!res.ok) throw new Error(data.error?.message || "API hatasi");
       reply = data.choices?.[0]?.message?.content || "(Bos yanit)";
     }
     sbAppendAiMsg("bot", reply);

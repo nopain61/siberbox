@@ -195,12 +195,24 @@
           </div>
           <div id="sb-ai-cfg" class="sb-stack">
             <select id="sb-ai-provider" class="sb-input" onchange="sbAiProviderChanged()">
-              <option value="gemini">Google Gemini (gemini-2.5-flash)</option>
-              <option value="openai">OpenAI / OpenRouter (gpt-4o-mini)</option>
+              <option value="openrouter">OpenRouter (Ucretsiz Modeller)</option>
+              <option value="gemini">Google Gemini (Direkt API)</option>
+              <option value="openai">OpenAI / Ozel Endpoint</option>
             </select>
-            <input type="text" id="sb-ai-model" class="sb-input" placeholder="Model (ornek: gemini-2.5-flash)" />
-            <input type="text" id="sb-ai-url" class="sb-input hidden" placeholder="Endpoint URL (OpenAI/OpenRouter)" />
-            <input type="password" id="sb-ai-key" class="sb-input" placeholder="API Anahtari (sadece tarayicida saklanir)" />
+            <div id="sb-or-row" class="sb-row">
+              <select id="sb-or-select" class="sb-input" onchange="sbOrModelPicked()">
+                <option value="openrouter/free">openrouter/free (Otomatik En Iyi Ucretsiz)</option>
+                <option value="meta-llama/llama-3.3-70b-instruct:free">Llama 3.3 70B Instruct (:free)</option>
+                <option value="google/gemini-2.0-flash-exp:free">Gemini 2.0 Flash Exp (:free)</option>
+                <option value="deepseek/deepseek-r1:free">DeepSeek R1 (:free)</option>
+                <option value="qwen/qwen3-235b-a22b:free">Qwen 3 235B (:free)</option>
+                <option value="mistralai/mistral-small-3.1-24b-instruct:free">Mistral Small 3.1 24B (:free)</option>
+              </select>
+              <button class="sb-pill-btn" id="sb-or-refresh" onclick="sbFetchOpenRouterFree()" title="Canli ucretsiz modelleri cek">Yenile</button>
+            </div>
+            <input type="text" id="sb-ai-model" class="sb-input" placeholder="Model ID (ornek: openrouter/free)" />
+            <input type="text" id="sb-ai-url" class="sb-input hidden" placeholder="Endpoint URL (OpenAI/Ozel)" />
+            <input type="password" id="sb-ai-key" class="sb-input" placeholder="API Anahtari (sk-or-v1-... tarayicida saklanir)" />
             <button class="sb-btn sb-btn-cyan sb-full" onclick="sbSaveAiConfig()">Ayarlari Kaydet</button>
           </div>
         </div>

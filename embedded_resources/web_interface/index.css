@@ -1006,7 +1006,7 @@ body {
   font-family: monospace;
   line-height: 1.5;
 }
-.sb-sta-box.hidden, .sb-stack.hidden, .sb-input.hidden { display: none; }
+.sb-sta-box.hidden, .sb-stack.hidden, .sb-input.hidden, .sb-row.hidden { display: none; }
 
 .sb-ai-chat {
   display: flex;
