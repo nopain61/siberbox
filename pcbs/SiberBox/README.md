@@ -33,7 +33,7 @@
 - **Elle Lehimleme Standartları:**
   - Tüm direnç ve kondansatörler: **0805** (`C11` 47 µF NRF24 kondansatörü **1206**).
   - Transistörler: **SOT-23** (`SS8050` NPN, `AO3401A` P-MOSFET).
-  - 3.3V Regülatör: **SOT-223** (`AMS1117-3.3` / `AP7361C-33E`).
+  - 3.3V Regülatör (`U2`): **SOT-223 Low-Dropout LDO** — **`AP2114H-3.3TRG1`** (LCSC `C150716`, `1=GND, 2/Tab=VOUT, 3=VIN`, 1A, ~200 mV dropout, 60 µA bekleme akımı) veya **`AP7361C-33ER-13`** (*Not:* Standart `AMS1117-3.3` ~1.1V dropout nedeniyle sadece 5V USB'de çalışır, 3.7V Li-Po'da düşük düşümlü `AP2114H-3.3` kullanılmalıdır).
   - Li-Po Şarj: **TP4056 (SOP-8)** + `JST-PH 2-pin` batarya konnektörü + `AO3401A`/`SS34` load-sharing.
   - USB-C: **16-pin elle lehimlenebilir** (`TYPE-C-31-M-12`).
   - Tüm RF/NFC/GPS/Ekran bağlantıları: **2.54 mm dişi pin header**.
