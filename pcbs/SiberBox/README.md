@@ -26,7 +26,10 @@
 ## 1. Fiziksel Tasarım ve Elle Lehimleme Kuralları
 
 - **PCB Boyutu (SiberBox-S3 Final):** `80 mm × 55 mm`, 2 katmanlı FR4, 1.6 mm kalınlık — **EasyEDA Pro DRC: `PASSED` (0 hata, 0 uyarı, 56 bileşen, 699 yol, 59 via, Top+Bottom U-kesitli GND bakır dökümü)**.
-- **Üretim & Malzeme Dosyaları:** [SiberBox-S3_BOM.csv](./SiberBox-S3_BOM.csv) • ![SiberBox-S3 PCB Önizleme](./SiberBox-S3_PCB_Preview.png)
+- **Üretim & Malzeme Dosyaları:** [SiberBox-S3_BOM.csv](./SiberBox-S3_BOM.csv)
+
+![SiberBox-S3 3D Önizleme](./SiberBox-S3_PCB_3D.png)
+![SiberBox-S3 2D PCB Yerleşimi](./SiberBox-S3_PCB_Preview.png)
 - **Elle Lehimleme Standartları:**
   - Tüm direnç ve kondansatörler: **0805** (`C11` 47 µF NRF24 kondansatörü **1206**).
   - Transistörler: **SOT-23** (`SS8050` NPN, `AO3401A` P-MOSFET).
