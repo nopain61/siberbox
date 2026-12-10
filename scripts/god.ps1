@@ -13,15 +13,26 @@ if (-not (Test-Path $PioExe)) {
     if ($cmdPio) { $PioExe = $cmdPio.Source }
 }
 
-$IdfToolsPath = if ($env:IDF_TOOLS_PATH) { $env:IDF_TOOLS_PATH } else { "D:\Espressif" }
-$IdfRoot = Join-Path $IdfToolsPath "frameworks\esp-idf-v5.5.1"
-if (-not (Test-Path $IdfRoot)) {
+$IdfToolsPath = $env:IDF_TOOLS_PATH
+if (-not $IdfToolsPath -or -not (Test-Path $IdfToolsPath)) {
+    foreach ($cand in @("C:\Espressif", "D:\Espressif", (Join-Path $env:USERPROFILE ".espressif"))) {
+        if (Test-Path (Join-Path $cand "Initialize-Idf.ps1")) {
+            $IdfToolsPath = $cand
+            break
+        }
+    }
+}
+if (-not $IdfToolsPath) { $IdfToolsPath = "C:\Espressif" }
+
+$IdfRoot = $env:IDF_PATH
+if (-not $IdfRoot -or -not (Test-Path $IdfRoot)) {
     $fwDir = Join-Path $IdfToolsPath "frameworks"
     if (Test-Path $fwDir) {
-        $first = Get-ChildItem $fwDir -Directory | Select-Object -First 1
+        $first = Get-ChildItem $fwDir -Directory | Sort-Object Name -Descending | Select-Object -First 1
         if ($first) { $IdfRoot = $first.FullName }
     }
 }
+if (-not $IdfRoot) { $IdfRoot = Join-Path $IdfToolsPath "frameworks\esp-idf" }
 $IdfInitScript = Join-Path $IdfToolsPath "Initialize-Idf.ps1"
 $script:IdfLoaded = $false
 $script:SelectedEnv = $Env

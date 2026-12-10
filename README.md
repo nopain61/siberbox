@@ -45,10 +45,11 @@ pio run -e siberbox-lite -t upload
 Windows geliştiricileri için otomatik COM port seçicili **PlatformIO + ESP-IDF terminal menüsü** ([scripts/god.ps1](./scripts/god.ps1)) dahildir:
 
 ```powershell
-# Etkileşimli menüyü başlat (Derle / Flashla / Monitor / COM Seç / ESP-IDF / Git Push)
-god
-# veya doğrudan port belirterek:
-god -Port COM5
+# Repoyu klonladıktan sonra doğrudan proje klasöründe çalıştır:
+.\god
+
+# (Opsiyonel) Herhangi bir klasörden direkt `god` yazabilmek için 1 kez kur:
+powershell -ExecutionPolicy Bypass -File .\scripts\install-god.ps1
 ```
 
 Hazır derlenen tek dosya `.bin` çıktısı (`SiberBox-<env>.bin`) `esptool.py` ile doğrudan yazdırılabilir:
